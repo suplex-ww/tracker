@@ -63,6 +63,7 @@ form button{background:var(--raised);border:1px solid var(--line);border-radius:
 .track{height:6px;border-radius:3px;background:var(--raised);margin-top:7px}
 .track i{display:block;height:100%;border-radius:3px;background:var(--green)}
 .hint{color:var(--hint);font-size:13px}
+.loading{opacity:.35;pointer-events:none}
 #msg{position:fixed;left:12px;right:12px;bottom:8px;background:#b3362b;border-radius:10px;padding:10px;display:none}
 </style>
 </head>
@@ -162,28 +163,58 @@ async function call(body) {
   return json.data;
 }
 
-// Запити йдуть по черзі; екран оновлюється з відповіді, коли черга порожня
+// Уже завантажені дати; будь-яка зміна робить кеш недійсним
+let cache = {}, version = 0;
+
+function move(from, step) {
+  const d = utc(from);
+  if (tab === 'month') d.setUTCMonth(d.getUTCMonth() + step, 1);
+  else d.setUTCDate(d.getUTCDate() + step * (tab === 'week' ? 7 : 1));
+  return d.toISOString().slice(0, 10);
+}
+
+// Заздалегідь тягне сусідні дати, щоб стрілки спрацьовували одразу
+function prefetch() {
+  for (const day of [move(date, -1), move(date, 1)]) {
+    const asked = version;
+    if (!cache[day]) call({action:'get', date:day}).then(v => { if (asked === version) cache[day] = v; }).catch(() => {});
+  }
+}
+
+// Зміни йдуть по черзі; зі старих запитів перегляду виконується лише потрібний зараз
 function send(body) {
-  pending++;
+  const read = body.action === 'get';
   const day = body.date || date;
-  queue = queue.then(() => call({...body, date: day}))
-    .then(fresh => { if (--pending === 0) { data = fresh; date = fresh.date; render(); } })
-    .catch(err => {
-      pending--;
-      showError(err.message);
-      if (!data) $('main').replaceChildren(el('p', {class:'hint'}, err.message));
-      else if (body.action !== 'get') send({action:'get', date});
-    });
+  if (!read) { cache = {}; version++; }
+  pending++;
+  queue = queue.then(async () => {
+    if (read && day !== date) { pending--; return; }
+    const fresh = await call({...body, date: day});
+    if (--pending > 0 && !read) return;
+    if (!date) date = fresh.date;
+    if (!pending) cache[fresh.date] = fresh;
+    if (fresh.date === date) {
+      data = fresh;
+      render();
+      if (!pending) prefetch();
+    }
+  }).catch(err => {
+    pending--;
+    showError(err.message);
+    if (!data) $('main').replaceChildren(el('p', {class:'hint'}, err.message));
+    else if (!read) send({action:'get', date});
+    else { date = data.date; render(); }
+  });
 }
 
 function toggle(item, action, extra) {
   item.done = !item.done;
   if (action === 'toggleHabit') {
     item.count += item.done ? 1 : -1;
-    data.week.find(d => d.date === date).habits[data.habits.indexOf(item)] = item.done;
-    data.month[utc(date).getUTCDate() - 1] += item.done ? 1 : -1;
+    data.week.find(d => d.date === data.date).habits[data.habits.indexOf(item)] = item.done;
+    data.month[utc(data.date).getUTCDate() - 1] += item.done ? 1 : -1;
   } else {
-    data.week.find(d => d.date === date).done += item.done ? 1 : -1;
+    data.week.find(d => d.date === data.date).done += item.done ? 1 : -1;
   }
   if (tg && tg.HapticFeedback) tg.HapticFeedback.selectionChanged();
   render();
@@ -240,14 +271,14 @@ function weekChart(selected) {
 function viewDay() {
   const done = data.tasks.filter(t => t.done).length;
   const marked = data.habits.filter(h => h.done).length;
-  const index = data.week.findIndex(d => d.date === date);
+  const index = data.week.findIndex(d => d.date === data.date);
   const series = weekSeries();
   return [
     stats(
       stat('blue', 'Задачі', done + '/' + data.tasks.length, 'за день', series.tasks),
       stat('green', 'Звички', marked + '/' + data.habits.length, 'за день', series.habits),
       stat('orange', 'Прогрес', pct(done + marked, data.tasks.length + data.habits.length) + '%', 'задачі + звички', series.all),
-      stat('purple', 'Серія', streaks(utc(date).getUTCDate() - 1).current + ' дн.', 'поспіль у місяці',
+      stat('purple', 'Серія', streaks(utc(data.date).getUTCDate() - 1).current + ' дн.', 'поспіль у місяці',
         data.month.map(n => pct(n, data.habits.length)))),
     card('Задачі',
       ...data.tasks.map(t => row(t, 'toggleTask', {id:t.id}, {action:'deleteTask', id:t.id})),
@@ -274,7 +305,7 @@ function viewWeek() {
       stat('green', 'Звички', String(sum(counts)), 'позначок за тиждень', series.habits),
       stat('orange', 'Прогрес', pct(done + sum(counts), total + data.habits.length * 7) + '%', 'задачі + звички', series.all),
       stat('purple', 'Кращий день', series.all[best] ? DAYS[best] : '—', series.all[best] + '% виконано', series.all)),
-    weekChart(data.week.findIndex(d => d.date === date)),
+    weekChart(data.week.findIndex(d => d.date === data.date)),
     card('Звички', grid),
   ];
 }
@@ -284,7 +315,7 @@ function viewMonth() {
   const values = data.month.map(n => pct(n, count));
   const done = sum(data.habits.map(h => Math.min(h.count, h.plan)));
   const plan = sum(data.habits.map(h => h.plan));
-  const prefix = date.slice(0, 8);
+  const prefix = data.date.slice(0, 8);
   const offset = (utc(prefix + '01').getUTCDay() + 6) % 7;
   const hexes = el('div', {class:'hexes'}, ...DAYS.map(d => el('b', null, d)),
     ...Array.from({length: offset}, () => el('span')),
@@ -297,7 +328,7 @@ function viewMonth() {
       stat('purple', 'Рекорд', streaks(0).best + ' дн.', 'поспіль', values)),
     chart('Активність по днях', data.month.map((n, i) => ({
       value: values[i], short: String(i + 1), label: fmt(prefix + String(i + 1).padStart(2, '0'), {day:'numeric', month:'short'}), text: n + '/' + count,
-    })), utc(date).getUTCDate() - 1),
+    })), utc(data.date).getUTCDate() - 1),
     card('Календар активності', hexes),
     card('По звичках', ...data.habits.map(h => el('div', {class:'row'}, el('div', {class:'name'},
       h.name + ' · ' + h.count + '/' + h.plan,
@@ -309,21 +340,29 @@ function render() {
   $('tabs').replaceChildren(...segment(TABS, tab, key => { tab = key; render(); }).childNodes);
   if (!data) return;
   document.title = demo ? 'Трекер (демо)' : 'Трекер';
+  const monday = move7(date);
   $('title').textContent =
     tab === 'day' ? (date === data.today ? 'Сьогодні, ' : '') + fmt(date, {weekday:'short', day:'numeric', month:'long'}) :
-    tab === 'week' ? fmt(data.week[0].date, {day:'numeric', month:'short'}) + ' – ' + fmt(data.week[6].date, {day:'numeric', month:'short'}) :
+    tab === 'week' ? fmt(monday, {day:'numeric', month:'short'}) + ' – ' + fmt(addDays(monday, 6), {day:'numeric', month:'short'}) :
     fmt(date, {month:'long', year:'numeric'});
   if (demo) $('title').textContent += ' · демо';
+  // поки вибрана дата вантажиться, старі дані бліднуть і не натискаються
+  $('main').classList.toggle('loading', data.date !== date);
   $('main').replaceChildren(...{day:viewDay, week:viewWeek, month:viewMonth}[tab]());
 }
 
+function addDays(key, n) {
+  const d = utc(key);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+const move7 = key => addDays(key, -((utc(key).getUTCDay() + 6) % 7));
+
 function shift(step) {
   if (!data) return;
-  document.title = demo ? 'Трекер (демо)' : 'Трекер';
-  const d = utc(date);
-  if (tab === 'month') d.setUTCMonth(d.getUTCMonth() + step, 1);
-  else d.setUTCDate(d.getUTCDate() + step * (tab === 'week' ? 7 : 1));
-  date = d.toISOString().slice(0, 10);
+  date = move(date, step);
+  if (cache[date]) data = cache[date];
+  render();
   send({action:'get', date});
 }
 

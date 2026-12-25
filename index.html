@@ -124,6 +124,10 @@ body{min-height:100vh}
 .face.on{border-width:2.5px}
 .me{display:flex;align-items:center;gap:14px;margin-bottom:10px}
 .chips .swatch{width:30px;height:30px;border-radius:50%;border:1px solid #555}
+#sheet{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;padding:16px;z-index:5}
+#sheet .card{width:100%;max-width:360px;max-height:100%;overflow:auto;margin:0}
+.badges span{border:1px solid var(--line);border-radius:9px;padding:5px 9px;font-size:12px}
+.faces .face{cursor:pointer}
 </style>
 </head>
 <body>
@@ -131,6 +135,7 @@ body{min-height:100vh}
 <main id="main"></main>
 <div id="toast"></div>
 <div id="undo"></div>
+<div id="sheet" onclick="this.style.display='none'"></div>
 <nav class="tabbar" id="tabs"></nav>
 
 <script>
@@ -150,7 +155,9 @@ function applyOp(state, op) {
   const at = state.log.findIndex(e => e[0] === op.id);
   const task = state.log[at];
   const count = date => state.log.filter(e => e[2] === 'task' && e[1] === date).length;
-  if (op.t === 'profile') {
+  if (op.t === 'privacy') {
+    state.hide = op.hide;
+  } else if (op.t === 'profile') {
     state.profile = {name:op.name, avatar:op.avatar, bg:op.bg};
     for (const p of state.shared || []) for (const m of p.members) if (m[0] === p.me) { m[1] = op.name || m[1]; m[2] = op.avatar; }
   } else if (String(op.t).startsWith('share')) {
@@ -356,6 +363,7 @@ async function sync() {
   try {
     const res = await fetch(API_URL, {method:'POST', body:JSON.stringify({
       action:'sync', initData: tg ? tg.initData : '', ops: ops.slice(0, sent), rev: base && base.rev,
+      card: base && !state.hide ? summary(stats(state, todayKey())) : null,
     })});
     const json = await res.json();
     if (!json.ok) throw new Error(json.error);
@@ -363,6 +371,7 @@ async function sync() {
     if (!data.same && !data.log) throw new Error('Оновіть скрипт таблиці до версії 2.0.');
     if (data.v !== '2.2' && ops.slice(0, sent).some(op => ['editTask', 'editHabit', 'remind'].includes(op.t) || op.t.startsWith('share'))) throw new Error('Оновіть скрипт таблиці до версії 2.2.');
     if (!data.same && !data.profile && ops.slice(0, sent).some(op => op.t === 'profile')) throw new Error('Оновіть скрипт таблиці, щоб зберегти профіль.');
+    if (!data.same && data.hide === undefined && ops.slice(0, sent).some(op => op.t === 'privacy')) throw new Error('Оновіть скрипт таблиці, щоб приховати дані.');
     ops.splice(0, sent);
     if (!data.same) base = data;
     problem = '';
@@ -594,6 +603,7 @@ function pairCard(p) {
   const faces = p.members.map(m => {
     const face = avatarNode(m[2], m[1], 'face' + (marked(m[0]) ? ' on' : ''));
     face.title = m[1];
+    face.onclick = () => openProfile(m);
     return face;
   });
   if (p.members.length < SEATS) faces.push(el('span', {class:'face', title:'вільне місце'}, '+'));
@@ -709,6 +719,46 @@ function profileCard() {
     }}, 'Зберегти'));
 }
 
+const BADGES = {first:'🌱 Перший крок', week:'🔥 Тиждень поспіль', month:'🏆 30 днів поспіль', hundred:'💯 Сто відміток'};
+
+function summary(s) {
+  const best = Math.max(s.overall.best, ...s.habits.map(h => h.best), 0);
+  const marks = state.log.filter(e => e[2] !== 'skip' && e[4]).length;
+  const earned = {first: marks > 0, week: best >= 7, month: best >= 30, hundred: marks >= 100};
+  return {level:s.level, xp:s.xp, streak:s.overall.current, best:s.overall.best, badges:Object.keys(BADGES).filter(k => earned[k])};
+}
+
+function closeProfile() { $('sheet').style.display = 'none'; }
+
+// member = [id, імʼя, аватарка, картка]
+function openProfile(member) {
+  const [id, name, avatar] = member;
+  const own = id === myId || (state.shared || []).some(p => p.me === id);
+  const data = own ? (state.hide ? {hidden:true} : summary(stats(state, todayKey()))) : member[3];
+  const habits = (state.shared || []).filter(p => p.members.some(m => m[0] === id)).map(p => p.name);
+  const line = (label, value) => el('div', {class:'row'}, el('span', {class:'grow'}, label), el('span', {class:'mono'}, value));
+  $('sheet').replaceChildren(el('section', {class:'card', onclick:e => e.stopPropagation()},
+    el('div', {class:'me'}, avatarNode(avatar, name, 'avatar big'), el('b', null, name)),
+    ...(!data ? [el('p', {class:'hint'}, 'Даних ще немає: вони зʼявляться, коли друг відкриє застосунок.')]
+      : data.hidden ? [el('p', {class:'hint'}, own ? 'Ви приховали свої дані. Друзі бачать лише імʼя, аватарку та спільні звички.' : '🔒 Дані приховані.')]
+      : [line('🌱 Рівень', String(data.level)), line('✨ Досвід', data.xp + ' XP'),
+         line('🔥 Стрик', data.streak + ' дн.'), line('🏅 Рекорд', data.best + ' дн.'),
+         el('div', {class:'chips badges'}, ...data.badges.filter(k => BADGES[k]).map(k => el('span', null, BADGES[k])))]),
+    habits.length ? el('p', {class:'hint'}, '🤝 Разом: ' + habits.join(', ')) : null,
+    el('button', {class:'ghost', onclick:closeProfile}, 'Закрити')));
+  $('sheet').style.display = 'flex';
+}
+
+function privacyCard() {
+  return tinted('orange', 'Приватність',
+    el('p', {class:'hint'}, state.hide
+      ? 'Ваші рівень, XP, стрики та значки приховані.'
+      : 'Учасники спільних звичок бачать ваші рівень, XP, стрики та значки. Задачі й особисті звички не видно нікому з них.'),
+    el('div', {class:'chips'},
+      el('button', {class:'ghost', onclick:() => change({t:'privacy', hide:!state.hide})}, state.hide ? '👁 Показати мої дані' : '🙈 Приховати мої дані'),
+      el('button', {class:'ghost', onclick:() => openProfile([myId, profile().name || myName(), profile().avatar])}, 'Мій профіль')));
+}
+
 function remindCard() {
   const set = state.remind || {m:'', e:''};
   const field = (label, value) => {
@@ -733,6 +783,7 @@ function viewMe(s) {
       tile('purple', 'Рівень', String(s.level)), tile('blue', 'Усього XP', String(s.xp)),
       tile('orange', '⚡ Стрик днів', String(s.overall.current)), tile('tone-green', 'Рекорд', String(s.overall.best))),
     profileCard(),
+    privacyCard(),
     remindCard(),
     tinted('orange', 'Стрики звичок', ...[...s.habits].sort((a, b) => b.current - a.current).map(h => el('div', {class:'row'},
       el('div', {class:'grow'}, h.name, el('div', {class:'hint'}, daysText(h.days))),

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<title>Трекер 2.1</title>
+<title>Трекер 2.2</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
 :root{--bg:#0a0a0a;--card:#121213;--raised:#1c1c1e;--text:#f1f1f2;--hint:#86868d;--line:#242427;--green:#4ade80;--orange:#fb923c;--blue:#6b9bff;--purple:#c06cf0;color-scheme:dark}
@@ -95,6 +95,35 @@ input[type=text]{width:100%;background:var(--bg);border:1px solid var(--line);bo
 .edit{padding:10px 0;border-bottom:1px solid var(--line)}
 .edit .ghost{margin-left:8px}
 input[type=time]{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px}
+.pairs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.pair{border-radius:20px;padding:12px;border:1px solid color-mix(in srgb,var(--c) 35%,var(--line));background:linear-gradient(180deg,var(--card),color-mix(in srgb,var(--c) 32%,var(--card)));display:flex;flex-direction:column;gap:6px;min-width:0}
+.pair-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+.icon{font-size:22px}
+.faces{display:flex;align-items:center}
+.face{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;background:var(--raised);border:1.5px solid #3a3a40;margin-left:-4px;color:var(--hint)}
+.face.on{background:var(--c);border-color:var(--c);color:#111}
+.face.check{margin-left:6px}
+.pair-name{font-weight:700;color:var(--c);overflow-wrap:anywhere;line-height:1.25}
+.pair-sub{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:color-mix(in srgb,var(--c) 70%,#888)}
+.squares{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.squares i{aspect-ratio:1;border-radius:4px;background:color-mix(in srgb,var(--c) 22%,transparent)}
+.squares i.half{background:linear-gradient(135deg,var(--c) 50%,color-mix(in srgb,var(--c) 22%,transparent) 50%)}
+.squares i.full{background:var(--c)}
+.code{font:700 12px ui-monospace,Consolas,monospace;border:1px dashed var(--c);border-radius:8px;padding:4px;color:var(--c)}
+.chips .swatch{width:30px;height:30px;border-radius:50%}
+.chips .swatch.on{outline:2px solid #fff}
+.tabbar button:nth-child(2).on{color:#e879f9;background:#e879f926}
+.tabbar button:nth-child(3).on{color:var(--blue);background:color-mix(in srgb,var(--blue) 14%,transparent)}
+.tabbar button:nth-child(4).on{color:var(--purple);background:color-mix(in srgb,var(--purple) 16%,transparent)}
+body{min-height:100vh}
+.who{display:flex;align-items:center;gap:10px;margin-bottom:10px;font-size:16px}
+.avatar{width:40px;height:40px;border-radius:50%;background:var(--raised);border:2px solid var(--purple);display:grid;place-items:center;font-size:20px;overflow:hidden;flex:none}
+.avatar.big{width:72px;height:72px;font-size:36px}
+.avatar img,.face img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+.face{overflow:hidden}
+.face.on{border-width:2.5px}
+.me{display:flex;align-items:center;gap:14px;margin-bottom:10px}
+.chips .swatch{width:30px;height:30px;border-radius:50%;border:1px solid #555}
 </style>
 </head>
 <body>
@@ -121,7 +150,19 @@ function applyOp(state, op) {
   const at = state.log.findIndex(e => e[0] === op.id);
   const task = state.log[at];
   const count = date => state.log.filter(e => e[2] === 'task' && e[1] === date).length;
-  if (op.t === 'remind') {
+  if (op.t === 'profile') {
+    state.profile = {name:op.name, avatar:op.avatar, bg:op.bg};
+    for (const p of state.shared || []) for (const m of p.members) if (m[0] === p.me) { m[1] = op.name || m[1]; m[2] = op.avatar; }
+  } else if (String(op.t).startsWith('share')) {
+    const list = state.shared || (state.shared = []);
+    const pair = list.find(p => p.id === op.id);
+    if (op.t === 'shareCreate' && !pair) list.push({id:op.id, name:op.name, icon:op.icon, color:op.color, times:op.times, me:op.me, members:[[op.me, op.myName]], marks:[]});
+    if (op.t === 'shareMark' && pair) {
+      pair.marks = pair.marks.filter(m => !(m[0] === op.date && m[1] === pair.me));
+      if (op.done) pair.marks.push([op.date, pair.me]);
+    }
+    if (op.t === 'shareLeave' && pair) list.splice(list.indexOf(pair), 1);
+  } else if (op.t === 'remind') {
     state.remind = {m:op.m, e:op.e};
   } else if (op.t === 'editTask') {
     if (task && task[2] === 'task') task[3] = op.name;
@@ -188,6 +229,20 @@ function streak(from, today, result) {
   return {current, best, freeze, bonus};
 }
 
+// Спільний день — коли відмітилися обоє. Тиждень зараховано, якщо таких днів не менше мети.
+// Стрик — усі спільні дні в безперервній низці зарахованих тижнів (поточний ще триває).
+function pairStats(pair, today) {
+  const count = {};
+  for (const [date] of pair.marks) count[date] = (count[date] || 0) + 1;
+  const both = Object.keys(count).filter(d => count[d] >= 2 && d <= today).sort();
+  const monday = d => addDays(d, 1 - weekday(d));
+  let week = monday(today), streak = 0;
+  const inWeek = start => both.filter(d => monday(d) === start).length;
+  streak += inWeek(week);
+  for (week = addDays(week, -7); inWeek(week) >= pair.times; week = addDays(week, -7)) streak += inWeek(week);
+  return {streak, total:both.length, week:[0, 1, 2, 3, 4, 5, 6].map(i => count[addDays(monday(today), i)] || 0)};
+}
+
 function stats(state, today) {
   const done = new Set(), first = {};
   let xp = 0, earliest = null;
@@ -215,6 +270,7 @@ function stats(state, today) {
     return {total, got};
   };
   const overall = streak(earliest, today, date => { const d = day(date); return d.total ? d.got / d.total >= .7 : null; });
+  for (const pair of state.shared || []) xp += pairStats(pair, today).total * XP.habit;
   let level = 1, rest = xp, need = 100;
   while (rest >= need) { rest -= need; level++; need += 50; }
   return {xp, level, rest, need, habits, overall, done, day};
@@ -241,6 +297,7 @@ let tab = 'today', date = todayKey(), form = {type:'task', days:'', repeat:false
 
 function rebuild() {
   state = JSON.parse(JSON.stringify(base || {habits:[], repeats:[], log:[]}));
+  if (!state.shared) state.shared = [];
   ops.forEach(op => applyOp(state, op));
   if (removing) applyOp(state, removing);
 }
@@ -299,7 +356,8 @@ async function sync() {
     if (!json.ok) throw new Error(json.error);
     const data = json.data;
     if (!data.same && !data.log) throw new Error('Оновіть скрипт таблиці до версії 2.0.');
-    if (!data.v && ops.slice(0, sent).some(op => ['editTask', 'editHabit', 'remind'].includes(op.t))) throw new Error('Оновіть скрипт таблиці до версії 2.1.');
+    if (data.v !== '2.2' && ops.slice(0, sent).some(op => ['editTask', 'editHabit', 'remind'].includes(op.t) || op.t.startsWith('share'))) throw new Error('Оновіть скрипт таблиці до версії 2.2.');
+    if (!data.same && !data.profile && ops.slice(0, sent).some(op => op.t === 'profile')) throw new Error('Оновіть скрипт таблиці, щоб зберегти профіль.');
     ops.splice(0, sent);
     if (!data.same) base = data;
     problem = '';
@@ -514,6 +572,135 @@ function viewProgress(s) {
   ];
 }
 
+const COLORS = {teal:'#5eead4', pink:'#fb7185', violet:'#a78bfa', magenta:'#e879f9', sand:'#fdba74', mint:'#6ee7b7'};
+const ICONS = ['🎬','❤️','🏋️','✨','🍴','🥂','📚','🏃','💧','🧘'];
+const myId = String(user);
+const myName = () => (tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.first_name) || 'Я';
+const newPair = () => ({open:false, name:'', icon:'✨', color:'violet', times:7});
+let pairForm = newPair();
+const timesText = n => n >= 7 ? 'щодня' : n + (n === 1 ? ' раз' : n < 5 ? ' рази' : ' разів') + ' на тиждень';
+
+function pairCard(p) {
+  const today = todayKey();
+  const s = pairStats(p, today);
+  const marked = id => p.marks.some(m => m[0] === today && m[1] === id);
+  const mine = marked(p.me);
+  const faces = [0, 1].map(i => {
+    const m = p.members[i];
+    const face = avatarNode(m ? m[2] : '', m ? m[1] : '?', 'face' + (m && marked(m[0]) ? ' on' : ''));
+    face.title = m ? m[1] : 'чекаємо';
+    return face;
+  });
+  return el('section', {class:'pair', style:'--c:' + (COLORS[p.color] || COLORS.violet)},
+    el('div', {class:'pair-top'}, el('span', {class:'icon'}, p.icon || '✨'), el('div', {class:'faces'}, ...faces,
+      el('button', {class:'face check' + (mine ? ' on' : ''), onclick:() => {
+        change({t:'shareMark', id:p.id, date:today, done:!mine});
+        if (!mine && p.members.some(m => m[0] !== p.me && marked(m[0]))) toast('🎉 Виконано разом! +' + XP.habit + ' XP');
+      }}, '✓'))),
+    el('div', {class:'pair-name'}, p.name),
+    el('div', {class:'pair-sub'}, el('span', null, timesText(p.times)), s.streak ? el('span', null, '🔥 ' + s.streak) : null),
+    el('div', {class:'squares'}, ...s.week.map(n => el('i', {class: n >= 2 ? 'full' : n ? 'half' : ''}))),
+    p.members.length < 2
+      ? el('button', {class:'code', onclick:() => { if (navigator.clipboard) navigator.clipboard.writeText(p.id); toast('Код ' + p.id + ' — надішліть другу'); }}, 'код: ' + p.id)
+      : el('div', {class:'pair-sub'}, el('span', null, 'з ' + (p.members.find(m => m[0] !== p.me) || ['', '…'])[1]),
+          el('button', {class:'del', onclick:() => removeSoon(p.name, {t:'shareLeave', id:p.id})}, '✕')),
+    p.members.length < 2 ? el('button', {class:'del', onclick:() => removeSoon(p.name, {t:'shareLeave', id:p.id})}, 'прибрати') : null);
+}
+
+function viewTogether() {
+  const code = el('input', {type:'text', maxlength:12, placeholder:'Код від друга'});
+  const name = el('input', {type:'text', maxlength:60, placeholder:'Що робимо разом?'});
+  name.value = pairForm.name;
+  name.oninput = () => pairForm.name = name.value;
+  const pick = (cls, label, on, click, style) => el('button', {type:'button', class: cls + (on ? ' on' : ''), style: style || '', onclick:() => { click(); render(); }}, label);
+  return [
+    el('div', {class:'nav'}, el('strong', null, 'Наші звички'),
+      el('button', {class:'arrow', onclick:() => { pairForm.open = !pairForm.open; render(); }}, pairForm.open ? '×' : '+')),
+    pairForm.open ? tinted('purple', 'Нова звичка на двох', el('form', {onsubmit: e => {
+        e.preventDefault();
+        const title = name.value.trim().replace(/^[=+]+/, '');
+        if (!title) return;
+        change({t:'shareCreate', id:newId().slice(-8).padStart(8, '0'), name:title, icon:pairForm.icon, color:pairForm.color, times:pairForm.times, me:myId, myName:myName()});
+        pairForm = newPair();
+        render();
+      }}, name,
+      el('div', {class:'chips'}, ...ICONS.map(i => pick('', i, pairForm.icon === i, () => pairForm.icon = i))),
+      el('div', {class:'chips'}, ...Object.entries(COLORS).map(([key, value]) => pick('swatch', ' ', pairForm.color === key, () => pairForm.color = key, 'background:' + value))),
+      el('div', {class:'chips'}, ...[1, 2, 3, 4, 5, 6, 7].map(n => pick('', n === 7 ? 'щодня' : n + '×', pairForm.times === n, () => pairForm.times = n))),
+      el('button', {class:'go'}, 'Створити'))) : null,
+    el('div', {class:'pairs'}, ...(state.shared || []).map(pairCard)),
+    (state.shared || []).length ? null : card(null, el('p', {class:'hint'}, 'Створіть звичку кнопкою «+» і надішліть другу код, або введіть код, який надіслали вам.')),
+    card('Приєднатися', el('form', {onsubmit: e => {
+      e.preventDefault();
+      const id = code.value.trim().toLowerCase();
+      if (!id) return;
+      if (demo) return toast('У демо приєднатися не можна');
+      change({t:'shareJoin', id});
+      toast('Перевіряю код…');
+      code.value = '';
+    }}, code, el('button', {class:'go'}, 'Приєднатися'))),
+    el('p', {class:'hint'}, 'Друг бачить назву спільної звички, ваше імʼя та ваші позначки в ній. Інші задачі й звички йому не видно.'),
+  ];
+}
+
+const BACKGROUNDS = {
+  '':'#0a0a0a',
+  night:'linear-gradient(160deg,#0b1026,#0a0a0a 60%)',
+  plum:'linear-gradient(160deg,#2a0f33,#0a0a0a 60%)',
+  forest:'linear-gradient(160deg,#08261a,#0a0a0a 60%)',
+  sunset:'linear-gradient(160deg,#35160c,#1c0a22 45%,#0a0a0a 80%)',
+  ocean:'linear-gradient(160deg,#062a35,#0b1026 50%,#0a0a0a 85%)',
+};
+const AVATARS = ['🦊','🐼','🐯','🐸','🦉','🐙','🚀','🔥','⚡','🌿','🎮','👑'];
+let draft = null;
+
+function avatarNode(avatar, name, cls) {
+  const node = el('span', {class:cls});
+  if (avatar && avatar.startsWith('data:image/')) node.append(el('img', {src:avatar, alt:''}));
+  else node.textContent = avatar || [...(name || '?')][0].toUpperCase();
+  return node;
+}
+const profile = () => state.profile || {name:'', avatar:'', bg:''};
+
+// фото обрізається до квадрата й стискається прямо на телефоні
+function shrink(file, done) {
+  const image = new Image();
+  image.onload = () => {
+    const side = Math.min(image.width, image.height);
+    const canvas = el('canvas', {width:96, height:96});
+    canvas.getContext('2d').drawImage(image, (image.width - side) / 2, (image.height - side) / 2, side, side, 0, 0, 96, 96);
+    URL.revokeObjectURL(image.src);
+    let quality = .85, url = canvas.toDataURL('image/jpeg', quality);
+    while (url.length > 8000 && quality > .2) url = canvas.toDataURL('image/jpeg', quality -= .15);
+    done(url);
+  };
+  image.onerror = () => toast('Не вдалося прочитати фото');
+  image.src = URL.createObjectURL(file);
+}
+
+function profileCard() {
+  if (!draft) draft = {...profile()};
+  const name = el('input', {type:'text', maxlength:24, placeholder:'Ваше імʼя'});
+  name.value = draft.name || myName();
+  name.oninput = () => draft.name = name.value;
+  const photo = el('input', {type:'file', accept:'image/*', style:'display:none'});
+  photo.onchange = () => photo.files[0] && shrink(photo.files[0], url => { draft.avatar = url; render(); });
+  const pick = (cls, label, on, click, style) => el('button', {type:'button', class:cls + (on ? ' on' : ''), style:style || '', onclick:() => { click(); render(); }}, label);
+  return tinted('purple', 'Профіль',
+    el('div', {class:'me'}, avatarNode(draft.avatar, draft.name || myName(), 'avatar big'),
+      el('button', {class:'ghost', onclick:() => photo.click()}, '📷 Своє фото'), photo),
+    name,
+    el('div', {class:'chips'}, ...AVATARS.map(a => pick('', a, draft.avatar === a, () => draft.avatar = a))),
+    el('p', {class:'hint'}, 'Фон'),
+    el('div', {class:'chips'}, ...Object.entries(BACKGROUNDS).map(([key, value]) => pick('swatch', ' ', (draft.bg || '') === key, () => draft.bg = key, 'background:' + value))),
+    el('p', {class:'hint'}, 'Імʼя та аватарку бачить друг у спільних звичках.'),
+    el('button', {class:'go', onclick:() => {
+      change({t:'profile', name:name.value.trim().replace(/^[=+]+/, ''), avatar:draft.avatar || '', bg:draft.bg || ''});
+      draft = null;
+      toast('Профіль збережено');
+    }}, 'Зберегти'));
+}
+
 function remindCard() {
   const set = state.remind || {m:'', e:''};
   const field = (label, value) => {
@@ -537,6 +724,7 @@ function viewMe(s) {
     el('div', {class:'stats'},
       tile('purple', 'Рівень', String(s.level)), tile('blue', 'Усього XP', String(s.xp)),
       tile('orange', '⚡ Стрик днів', String(s.overall.current)), tile('tone-green', 'Рекорд', String(s.overall.best))),
+    profileCard(),
     remindCard(),
     tinted('orange', 'Стрики звичок', ...[...s.habits].sort((a, b) => b.current - a.current).map(h => el('div', {class:'row'},
       el('div', {class:'grow'}, h.name, el('div', {class:'hint'}, daysText(h.days))),
@@ -550,7 +738,7 @@ function viewMe(s) {
   ];
 }
 
-const TABS = {today:'Сьогодні', progress:'Прогрес', me:'Я'};
+const TABS = {today:'Сьогодні', together:'Разом', progress:'Прогрес', me:'Я'};
 function render() {
   $('tabs').replaceChildren(...Object.entries(TABS).map(([key, label]) =>
     el('button', {class: key === tab ? 'on' : '', onclick:() => { tab = key; render(); window.scrollTo(0, 0); }}, label)));
@@ -559,15 +747,19 @@ function render() {
     $('main').replaceChildren(card(null, el('p', {class:'hint'}, problem || 'Перше завантаження… далі застосунок відкриватиметься одразу.')));
     return;
   }
+  document.body.style.background = BACKGROUNDS[profile().bg || ''] || BACKGROUNDS[''];
   const s = stats(state, todayKey());
   const hero = tinted('hero-card', null,
+    el('div', {class:'who', onclick:() => { tab = 'me'; render(); window.scrollTo(0, 0); }},
+      avatarNode(profile().avatar, profile().name || myName(), 'avatar'), el('strong', null, profile().name || myName())),
     el('div', {class:'hero'}, el('b', null, '🌱 Рівень ' + s.level), el('b', null, '🔥 ' + s.overall.current + ' дн.')),
     track(s.rest / s.need * 100),
     el('div', {class:'under hint'}, el('span', null, `${s.rest}/${s.need} XP`), el('span', null, 'рекорд ' + s.overall.best)));
-  $('main').replaceChildren(hero, ...{today:viewToday, progress:viewProgress, me:viewMe}[tab](s).filter(Boolean));
+  $('main').replaceChildren(hero, ...{today:viewToday, together:viewTogether, progress:viewProgress, me:viewMe}[tab](s).filter(Boolean));
 }
 
 /* ===== запуск ===== */
+setInterval(() => { if (tab === 'together' && !document.hidden) sync(); }, 30000);
 function seedDemo() {
   const today = todayKey();
   base = {rev:'demo', repeats:[{id:'r1', name:'Прибрати стіл', days:'', from:today}], log:[],
@@ -579,6 +771,12 @@ function seedDemo() {
     });
     base.log.push(['t' + i, d, 'task', 'Завдання', i % 5 ? 1 : 0]);
   }
+  const marks = [];
+  for (let i = 9; i >= 0; i--) { marks.push([addDays(today, -i), 'local']); if (i) marks.push([addDays(today, -i), '2']); }
+  base.shared = [['demo0001', 'Ходити в зал', '🏋️', 'violet', 3], ['demo0002', 'Готувати вечерю', '🍴', 'sand', 5],
+    ['demo0003', 'Кіновечір', '🎬', 'teal', 2], ['demo0004', 'Читати разом', '📚', 'mint', 7]]
+    .map(([id, name, icon, color, times], n) => ({id, name, icon, color, times, me:'local',
+      members:[['local', 'Я'], ['2', 'Друг']], marks:marks.filter((m, k) => (k + n) % (n + 2) !== 0 || n === 3)}));
   base.log.push(['now', today, 'task', 'Підготувати конспект', 0]);
 }
 

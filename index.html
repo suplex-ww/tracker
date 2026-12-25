@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<title>Трекер 2.0</title>
+<title>Трекер 2.1</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
 :root{--bg:#0a0a0a;--card:#121213;--raised:#1c1c1e;--text:#f1f1f2;--hint:#86868d;--line:#242427;--green:#4ade80;--orange:#fb923c;--blue:#6b9bff;--purple:#c06cf0;color-scheme:dark}
@@ -90,12 +90,18 @@ input[type=text]{width:100%;background:var(--bg);border:1px solid var(--line);bo
 .tabbar button:nth-child(1).on{color:var(--green);background:color-mix(in srgb,var(--green) 14%,transparent)}
 .tabbar button:nth-child(2).on{color:var(--blue);background:color-mix(in srgb,var(--blue) 14%,transparent)}
 .tabbar button:nth-child(3).on{color:var(--purple);background:color-mix(in srgb,var(--purple) 16%,transparent)}
+#undo{position:fixed;left:12px;right:12px;bottom:78px;background:var(--raised);border:1px solid #4a4a50;border-radius:12px;padding:10px 12px;display:none;justify-content:space-between;gap:10px}
+#undo button{color:var(--orange);font-weight:700}
+.edit{padding:10px 0;border-bottom:1px solid var(--line)}
+.edit .ghost{margin-left:8px}
+input[type=time]{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px}
 </style>
 </head>
 <body>
 <div id="status"></div>
 <main id="main"></main>
 <div id="toast"></div>
+<div id="undo"></div>
 <nav class="tabbar" id="tabs"></nav>
 
 <script>
@@ -115,7 +121,17 @@ function applyOp(state, op) {
   const at = state.log.findIndex(e => e[0] === op.id);
   const task = state.log[at];
   const count = date => state.log.filter(e => e[2] === 'task' && e[1] === date).length;
-  if (op.t === 'task') {
+  if (op.t === 'remind') {
+    state.remind = {m:op.m, e:op.e};
+  } else if (op.t === 'editTask') {
+    if (task && task[2] === 'task') task[3] = op.name;
+  } else if (op.t === 'editHabit') {
+    const habit = state.habits.find(h => h.name === op.name);
+    if (!habit || (op.newName !== op.name && state.habits.some(h => h.name === op.newName))) return;
+    state.log.forEach(e => { if (e[2] === 'habit' && e[3] === op.name) e[3] = op.newName; });
+    habit.name = op.newName;
+    habit.days = op.days;
+  } else if (op.t === 'task') {
     if (task) { if (task[2] === 'task') task[4] = op.done ? 1 : 0; }
     else if (op.name && count(op.date) < 10) state.log.push([op.id, op.date, 'task', op.name, op.done ? 1 : 0]);
   } else if (op.t === 'delTask') {
@@ -226,6 +242,32 @@ let tab = 'today', date = todayKey(), form = {type:'task', days:'', repeat:false
 function rebuild() {
   state = JSON.parse(JSON.stringify(base || {habits:[], repeats:[], log:[]}));
   ops.forEach(op => applyOp(state, op));
+  if (removing) applyOp(state, removing);
+}
+
+let removing = null, removeTimer = null, editing = null;
+function commitRemove() {
+  if (!removing) return;
+  const op = removing;
+  removing = null;
+  clearTimeout(removeTimer);
+  $('undo').style.display = 'none';
+  change(op);
+}
+function removeSoon(label, op) {
+  commitRemove();
+  removing = op;
+  rebuild();
+  render();
+  $('undo').replaceChildren(el('span', null, 'Видалено: ' + label), el('button', {onclick:() => {
+    removing = null;
+    clearTimeout(removeTimer);
+    $('undo').style.display = 'none';
+    rebuild();
+    render();
+  }}, 'Повернути'));
+  $('undo').style.display = 'flex';
+  removeTimer = setTimeout(commitRemove, 5000);
 }
 function persist() {
   try {
@@ -257,6 +299,7 @@ async function sync() {
     if (!json.ok) throw new Error(json.error);
     const data = json.data;
     if (!data.same && !data.log) throw new Error('Оновіть скрипт таблиці до версії 2.0.');
+    if (!data.v && ops.slice(0, sent).some(op => ['editTask', 'editHabit', 'remind'].includes(op.t))) throw new Error('Оновіть скрипт таблиці до версії 2.1.');
     ops.splice(0, sent);
     if (!data.same) base = data;
     problem = '';
@@ -316,17 +359,43 @@ const toggleHabit = h => mark({t:'mark', date, name:h.name, done:!h.marked}, h.n
 function checkbox(on, onclick) {
   return el('button', {class:'box' + (on ? ' on' : ''), onclick}, on ? '✓' : '');
 }
-const remove = (text, onclick) => el('button', {class:'del', onclick:() => { if (confirm(text)) onclick(); }}, '✕');
+const remove = (label, op) => el('button', {class:'del', onclick:() => removeSoon(label, op)}, '✕');
+
+// форма редагування замість рядка
+function editRow(value, days, save) {
+  const input = el('input', {type:'text', maxlength:80});
+  input.value = value;
+  let chosen = days;
+  const chips = days === null ? null : el('div', {class:'chips'}, ...DAYS.map((label, i) => {
+    const n = String(i + 1);
+    const chip = el('button', {type:'button', class: chosen.includes(n) ? 'on' : '', onclick:() => {
+      chosen = chosen.includes(n) ? chosen.replace(n, '') : [...chosen + n].sort().join('');
+      chip.classList.toggle('on');
+    }}, label);
+    return chip;
+  }));
+  return el('form', {class:'edit', onsubmit: e => {
+    e.preventDefault();
+    const name = input.value.trim().replace(/^[=+]+/, '');
+    editing = null;
+    if (name) save(name, chosen && chosen.length === 7 ? '' : chosen);
+    render();
+  }}, input, chips, el('button', {class:'go'}, 'Зберегти'),
+    el('button', {type:'button', class:'ghost', onclick:() => { editing = null; render(); }}, 'Скасувати'));
+}
+const startEdit = key => () => { editing = key; render(); };
 
 function taskRow(t) {
+  if (editing === 'task:' + t.id) return editRow(t.name, null, name => change({t:'editTask', id:t.id, name}));
   return el('div', {class:'row task' + (t.done ? ' done' : '')},
     checkbox(t.done, () => toggleTask(t)),
-    el('div', {class:'grow'}, el('div', {class:'label'}, t.name), t.id.startsWith('r:') ? el('div', {class:'hint'}, '↻ повторюється') : null),
+    el('div', {class:'grow', onclick: t.id.startsWith('r:') ? null : startEdit('task:' + t.id)}, el('div', {class:'label'}, t.name), t.id.startsWith('r:') ? el('div', {class:'hint'}, '↻ повторюється') : null),
     el('span', {class:'xp'}, '+' + XP.task),
-    remove('Видалити «' + t.name + '»?', () => change({t:'delTask', id:t.id, date, name:t.name})));
+    remove(t.name, {t:'delTask', id:t.id, date, name:t.name}));
 }
 
 function habitRow(h, s) {
+  if (editing === 'habit:' + h.name) return editRow(h.name, h.days || '', (newName, days) => change({t:'editHabit', name:h.name, newName, days}));
   // п’ять останніх запланованих днів
   const dots = [];
   for (let d = date, i = 0; dots.length < 5 && i < 40; d = addDays(d, -1), i++) {
@@ -335,13 +404,13 @@ function habitRow(h, s) {
   const next = Object.keys(BONUS).map(Number).find(n => n > h.current);
   return el('div', {class:'row habit' + (h.marked ? ' done' : '')},
     checkbox(h.marked, () => toggleHabit(h)),
-    el('div', {class:'grow'},
+    el('div', {class:'grow', onclick:startEdit('habit:' + h.name)},
       el('div', {class:'label'}, h.name),
       el('div', {class:'hint streak'}, `🔥 ${h.current} · рекорд ${h.best}` + (h.freeze ? ` · ❄️ ${h.freeze}` : '') +
         (next ? ` · до нагороди ${next - h.current}` : '')),
       el('div', {class:'dots'}, ...dots)),
     el('span', {class:'xp'}, '+' + XP.habit),
-    remove('Видалити звичку «' + h.name + '»?', () => change({t:'delHabit', name:h.name})));
+    remove(h.name, {t:'delHabit', name:h.name}));
 }
 
 function addCard() {
@@ -445,18 +514,36 @@ function viewProgress(s) {
   ];
 }
 
+function remindCard() {
+  const set = state.remind || {m:'', e:''};
+  const field = (label, value) => {
+    const input = el('input', {type:'time'});
+    input.value = value;
+    return [input, el('label', {class:'row'}, el('span', {class:'grow'}, label), input)];
+  };
+  const [morning, first] = field('Зранку: план на день', set.m);
+  const [evening, second] = field('Увечері: що лишилось', set.e);
+  return tinted('blue', 'Нагадування', first, second,
+    el('p', {class:'hint'}, 'Порожній час вимикає. Повідомлення надсилає бот, можливе запізнення на кілька хвилин.'),
+    el('button', {class:'go', onclick:() => {
+      change({t:'remind', m:morning.value, e:evening.value, tz:Intl.DateTimeFormat().resolvedOptions().timeZone});
+      toast('Збережено');
+    }}, 'Зберегти'));
+}
+
 function viewMe(s) {
   const tile = (tone, label, value) => el('section', {class:'card tone ' + tone}, el('span', {class:'hint'}, label), el('span', {class:'mono'}, value));
   return [
     el('div', {class:'stats'},
       tile('purple', 'Рівень', String(s.level)), tile('blue', 'Усього XP', String(s.xp)),
       tile('orange', '⚡ Стрик днів', String(s.overall.current)), tile('tone-green', 'Рекорд', String(s.overall.best))),
+    remindCard(),
     tinted('orange', 'Стрики звичок', ...[...s.habits].sort((a, b) => b.current - a.current).map(h => el('div', {class:'row'},
       el('div', {class:'grow'}, h.name, el('div', {class:'hint'}, daysText(h.days))),
       el('span', {class:'mono'}, `🔥 ${h.current} / ${h.best}`)))),
     state.repeats.length ? tinted('blue', 'Повторювані задачі', ...state.repeats.map(r => el('div', {class:'row'},
       el('div', {class:'grow'}, r.name, el('div', {class:'hint'}, daysText(r.days))),
-      remove('Більше не повторювати «' + r.name + '»?', () => change({t:'delRepeat', id:r.id}))))) : null,
+      remove(r.name, {t:'delRepeat', id:r.id})))) : null,
     card('Як це рахується', el('p', {class:'hint'},
       'Звичка +20 XP, задача +10. Стрик 3, 7 і 30 дає бонус. Кожні 7 поспіль — заморозка (до двох), вона рятує один пропуск. ' +
       'Загальний стрик росте, коли за день виконано щонайменше 70% запланованого.')),
@@ -504,7 +591,7 @@ if (demo && !base) seedDemo();
 rebuild();
 render();
 sync().then(() => { if (!base) render(); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) commitRemove(); else sync(); });
 </script>
 </body>
 </html>

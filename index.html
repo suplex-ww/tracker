@@ -97,9 +97,9 @@ input[type=text]{width:100%;background:var(--bg);border:1px solid var(--line);bo
 input[type=time]{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px}
 .pairs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
 .pair{border-radius:20px;padding:12px;border:1px solid color-mix(in srgb,var(--c) 35%,var(--line));background:linear-gradient(180deg,var(--card),color-mix(in srgb,var(--c) 32%,var(--card)));display:flex;flex-direction:column;gap:6px;min-width:0}
-.pair-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+.pair-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
 .icon{font-size:22px}
-.faces{display:flex;align-items:center}
+.faces{display:flex;align-items:center;padding-left:4px;min-height:28px}
 .face{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;background:var(--raised);border:1.5px solid #3a3a40;margin-left:-4px;color:var(--hint)}
 .face.on{background:var(--c);border-color:var(--c);color:#111}
 .face.check{margin-left:6px}
@@ -234,13 +234,18 @@ function streak(from, today, result) {
 function pairStats(pair, today) {
   const count = {};
   for (const [date] of pair.marks) count[date] = (count[date] || 0) + 1;
-  const both = Object.keys(count).filter(d => count[d] >= 2 && d <= today).sort();
+  const first = {};
+  for (const [date, id] of pair.marks) if (!first[id] || date < first[id]) first[id] = date;
+  // більшість групи, але щонайменше двоє; хто ще не відмічався, рахується лише від сьогодні
+  const idle = (pair.members || []).filter(m => !first[m[0]]).length;
+  const need = d => Math.max(2, Math.floor((Object.values(first).filter(f => f <= d).length + (d >= today ? idle : 0)) / 2) + 1);
+  const both = Object.keys(count).filter(d => count[d] >= need(d) && d <= today).sort();
   const monday = d => addDays(d, 1 - weekday(d));
   let week = monday(today), streak = 0;
   const inWeek = start => both.filter(d => monday(d) === start).length;
   streak += inWeek(week);
   for (week = addDays(week, -7); inWeek(week) >= pair.times; week = addDays(week, -7)) streak += inWeek(week);
-  return {streak, total:both.length, week:[0, 1, 2, 3, 4, 5, 6].map(i => count[addDays(monday(today), i)] || 0)};
+  return {streak, total:both.length, week:[0, 1, 2, 3, 4, 5, 6].map(i => { const d = addDays(monday(today), i); return !count[d] ? 0 : count[d] >= need(d) ? 2 : 1; })};
 }
 
 function stats(state, today) {
@@ -580,31 +585,34 @@ const newPair = () => ({open:false, name:'', icon:'✨', color:'violet', times:7
 let pairForm = newPair();
 const timesText = n => n >= 7 ? 'щодня' : n + (n === 1 ? ' раз' : n < 5 ? ' рази' : ' разів') + ' на тиждень';
 
+const SEATS = 5;
 function pairCard(p) {
   const today = todayKey();
   const s = pairStats(p, today);
   const marked = id => p.marks.some(m => m[0] === today && m[1] === id);
   const mine = marked(p.me);
-  const faces = [0, 1].map(i => {
-    const m = p.members[i];
-    const face = avatarNode(m ? m[2] : '', m ? m[1] : '?', 'face' + (m && marked(m[0]) ? ' on' : ''));
-    face.title = m ? m[1] : 'чекаємо';
+  const faces = p.members.map(m => {
+    const face = avatarNode(m[2], m[1], 'face' + (marked(m[0]) ? ' on' : ''));
+    face.title = m[1];
     return face;
   });
+  if (p.members.length < SEATS) faces.push(el('span', {class:'face', title:'вільне місце'}, '+'));
+  const others = p.members.filter(m => m[0] !== p.me).map(m => m[1]);
   return el('section', {class:'pair', style:'--c:' + (COLORS[p.color] || COLORS.violet)},
-    el('div', {class:'pair-top'}, el('span', {class:'icon'}, p.icon || '✨'), el('div', {class:'faces'}, ...faces,
+    el('div', {class:'pair-top'}, el('span', {class:'icon'}, p.icon || '✨'),
       el('button', {class:'face check' + (mine ? ' on' : ''), onclick:() => {
         change({t:'shareMark', id:p.id, date:today, done:!mine});
-        if (!mine && p.members.some(m => m[0] !== p.me && marked(m[0]))) toast('🎉 Виконано разом! +' + XP.habit + ' XP');
-      }}, '✓'))),
+        if (!mine && pairStats(state.shared.find(x => x.id === p.id), today).total > s.total) toast('🎉 Виконано разом! +' + XP.habit + ' XP');
+      }}, '✓')),
+    el('div', {class:'faces'}, ...faces),
     el('div', {class:'pair-name'}, p.name),
     el('div', {class:'pair-sub'}, el('span', null, timesText(p.times)), s.streak ? el('span', null, '🔥 ' + s.streak) : null),
     el('div', {class:'squares'}, ...s.week.map(n => el('i', {class: n >= 2 ? 'full' : n ? 'half' : ''}))),
-    p.members.length < 2
-      ? el('button', {class:'code', onclick:() => { if (navigator.clipboard) navigator.clipboard.writeText(p.id); toast('Код ' + p.id + ' — надішліть другу'); }}, 'код: ' + p.id)
-      : el('div', {class:'pair-sub'}, el('span', null, 'з ' + (p.members.find(m => m[0] !== p.me) || ['', '…'])[1]),
-          el('button', {class:'del', onclick:() => removeSoon(p.name, {t:'shareLeave', id:p.id})}, '✕')),
-    p.members.length < 2 ? el('button', {class:'del', onclick:() => removeSoon(p.name, {t:'shareLeave', id:p.id})}, 'прибрати') : null);
+    others.length ? el('div', {class:'pair-sub'}, el('span', null, 'з: ' + others.join(', '))) : null,
+    p.members.length < SEATS
+      ? el('button', {class:'code', onclick:() => { if (navigator.clipboard) navigator.clipboard.writeText(p.id); toast('Код ' + p.id + ' — надішліть друзям'); }}, 'код: ' + p.id)
+      : null,
+    el('button', {class:'del', onclick:() => removeSoon(p.name, {t:'shareLeave', id:p.id})}, others.length ? 'вийти' : 'прибрати'));
 }
 
 function viewTogether() {

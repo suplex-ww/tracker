@@ -3,394 +3,496 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<title>Трекер</title>
+<title>Трекер 2.0</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
-:root{--bg:#0a0a0a;--card:#121213;--raised:#1c1c1e;--text:#f1f1f2;--hint:#7d7d83;--line:#242427;--green:#4ade80;--blue:#6b9bff;--orange:#fb923c;--purple:#c06cf0;color-scheme:dark}
+:root{--bg:#0a0a0a;--card:#121213;--raised:#1c1c1e;--text:#f1f1f2;--hint:#86868d;--line:#242427;--green:#4ade80;--orange:#fb923c;--blue:#6b9bff;--purple:#c06cf0;color-scheme:dark}
 *{box-sizing:border-box;margin:0;padding:0}
-body{background:var(--bg);color:var(--text);font:14px/1.4 Inter,system-ui,sans-serif;padding:14px 12px 40px;max-width:760px;margin:0 auto}
+body{background:var(--bg);color:var(--text);font:14px/1.4 Inter,system-ui,sans-serif;padding:14px 12px 96px;max-width:620px;margin:0 auto}
 button,input{font:inherit;color:inherit}
 button{background:none;border:0;cursor:pointer}
-header{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:16px}
-.brand{display:flex;align-items:center;gap:8px;font:700 15px ui-monospace,Consolas,monospace}
-.brand i{width:10px;height:10px;border-radius:50%;background:var(--green);box-shadow:0 0 10px var(--green)}
-.seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:3px}
-.seg button{padding:6px 12px;border-radius:9px;color:var(--hint);font-size:13px}
-.seg button.on{background:var(--raised);color:var(--text)}
-.nav{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
-.nav strong{font-size:17px;letter-spacing:-.01em;text-align:center}
-.nav button{width:34px;height:34px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:18px;flex:none}
-.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
-@media(min-width:620px){.stats{grid-template-columns:repeat(4,1fr)}}
-.card,.stat{background:var(--card);border:1px solid var(--line);border-radius:18px}
-.card{padding:16px;margin-bottom:10px}
-.stat{overflow:hidden;padding-top:12px}
-.stat p,.stat strong,.stat small{display:block;padding:0 14px}
-.stat p{color:var(--hint);font-size:12px}
-.stat p i{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--c);margin-right:6px}
-.stat strong{font:700 24px ui-monospace,Consolas,monospace;margin:6px 0 2px;white-space:nowrap}
-.stat small{color:var(--hint);font-size:11px}
-.stat svg{display:block;width:100%;height:36px;margin-top:6px}
-h2{font-size:13px;font-weight:600;margin-bottom:10px}
-.head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
-.big{font:700 28px ui-monospace,Consolas,monospace}
-.chart{position:relative;height:150px;margin:46px 6px 0}
-.chart svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-.hit{position:absolute;top:0;bottom:0;transform:translateX(-50%)}
-.cursor{position:absolute;top:-8px;bottom:0;width:1px;background:#ffffff40;pointer-events:none}
-.tip{position:absolute;top:-46px;transform:translateX(-50%);background:var(--raised);border:1px solid var(--line);border-radius:10px;padding:4px 10px;text-align:center;font-size:11px;color:var(--hint);white-space:nowrap;pointer-events:none}
-.tip b{display:block;color:var(--text);font:700 13px ui-monospace,Consolas,monospace}
-.axis{display:flex;justify-content:space-between;color:var(--hint);font:11px ui-monospace,Consolas,monospace;margin-top:8px}
-.row{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
-.row:last-of-type{border-bottom:0}
-.row .name{flex:1;overflow-wrap:anywhere}
-.row.done .name{text-decoration:line-through;color:var(--hint)}
-.box{width:24px;height:24px;border-radius:8px;border:1.5px solid #4a4a50;flex:none;color:#06210f;font-weight:700}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:10px}
+h2{font-size:12px;color:var(--hint);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px}
+.hint{color:var(--hint);font-size:12px}
+.mono{font-family:ui-monospace,Consolas,monospace;font-weight:700}
+.hero{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
+.hero b{font-size:20px}
+.track{height:8px;border-radius:4px;background:var(--raised);overflow:hidden}
+.track i{display:block;height:100%;background:var(--green);border-radius:4px;transition:width .25s}
+.under{display:flex;justify-content:space-between;margin-top:6px}
+.nav{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.nav strong{font-size:16px}
+.arrow{width:34px;height:34px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:18px}
+.now{border-color:#2c6b45;background:linear-gradient(135deg,#10251a,var(--card))}
+.now .title{font-size:19px;font-weight:700;margin-bottom:10px}
+.go{background:var(--green);color:#06210f;font-weight:700;border-radius:12px;padding:10px 18px}
+.ghost{border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.grow{flex:1;min-width:0;overflow-wrap:anywhere}
+.row.done .label{text-decoration:line-through;color:var(--hint)}
+.box{width:26px;height:26px;border-radius:9px;border:1.5px solid #4a4a50;flex:none;color:#06210f;font-weight:700}
 .box.on{background:var(--green);border-color:var(--green)}
-.del{color:var(--hint);padding:0 6px}
-form{display:flex;gap:8px;margin-top:12px}
-input{flex:1;min-width:0;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 12px}
-input.num{flex:0 0 70px}
-form button{background:var(--raised);border:1px solid var(--line);border-radius:10px;padding:0 16px}
-.grid{display:grid;grid-template-columns:1fr repeat(7,24px);gap:5px;align-items:center;font-size:13px}
-.grid b{text-align:center;font-weight:400;font-size:11px;color:var(--hint)}
-.dot{height:24px;border-radius:7px;background:var(--raised)}
-.dot.on{background:var(--green)}
+.xp{color:var(--hint);font:700 11px ui-monospace,Consolas,monospace;white-space:nowrap}
+.del{color:#55555c;padding:4px}
+.dots{display:flex;gap:4px;margin-top:4px}
+.dots i{width:8px;height:8px;border-radius:50%;background:var(--raised)}
+.dots i.on{background:var(--orange)}
+input[type=text]{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px}
+.chips{display:flex;gap:4px;margin-bottom:8px;flex-wrap:wrap}
+.chips button{border:1px solid var(--line);border-radius:9px;padding:5px 9px;color:var(--hint);font-size:12px}
+.chips button.on{background:var(--raised);color:var(--text);border-color:#4a4a50}
+.bars{display:flex;align-items:flex-end;gap:6px;height:110px}
+.bars div{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;text-align:center;font-size:11px;color:var(--hint)}
+.bars i{display:block;background:var(--green);border-radius:6px 6px 0 0;min-height:3px}
 .hexes{display:grid;grid-template-columns:repeat(7,34px);gap:2px 5px;justify-content:center}
 .hexes b{text-align:center;font-weight:400;font-size:11px;color:var(--hint)}
 .hex{height:36px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:var(--raised);display:grid;place-items:center;font-size:11px;color:var(--hint)}
-.hex.lit{background:rgba(74,222,128,var(--a));color:#fff}
-.track{height:6px;border-radius:3px;background:var(--raised);margin-top:7px}
-.track i{display:block;height:100%;border-radius:3px;background:var(--green)}
-.hint{color:var(--hint);font-size:13px}
-.loading{opacity:.35;pointer-events:none}
-#msg{position:fixed;left:12px;right:12px;bottom:8px;background:#b3362b;border-radius:10px;padding:10px;display:none}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.stats .card{margin:0}
+.stats .mono{font-size:24px;display:block}
+.tabbar{position:fixed;left:0;right:0;bottom:0;display:flex;background:#101011;border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
+.tabbar button{flex:1;padding:8px;border-radius:12px;color:var(--hint)}
+.tabbar button.on{background:var(--raised);color:var(--text)}
+#status{text-align:center;color:var(--hint);font-size:11px;min-height:16px;margin-bottom:4px}
+#toast{position:fixed;left:12px;right:12px;bottom:78px;background:var(--raised);border:1px solid #4a4a50;border-radius:12px;padding:10px;text-align:center;display:none}
+/* кольори: задачі сині, звички зелені, стрики помаранчеві, рівень фіолетовий */
+.tone{--c:var(--green)}
+.blue{--c:var(--blue)}
+.orange{--c:var(--orange)}
+.purple{--c:var(--purple)}
+.tone{background:linear-gradient(160deg,color-mix(in srgb,var(--c) 20%,var(--card)),var(--card) 70%);border-color:color-mix(in srgb,var(--c) 35%,var(--line))}
+.tone h2{color:var(--c)}
+.hero-card{background:linear-gradient(120deg,#2a1636,var(--card) 50%,#33200f);border-color:#4a3355}
+.hero b:first-child{color:var(--purple)}
+.hero b:last-child{color:var(--orange)}
+.hero-card .track i{background:linear-gradient(90deg,var(--blue),var(--purple))}
+.stats .tone{border-bottom:3px solid var(--c)}
+.stats .mono{color:var(--c)}
+.row.task .box{border-color:var(--blue)}
+.row.task .box.on{background:var(--blue)}
+.row.task .xp{color:var(--blue)}
+.row.habit .box{border-color:var(--green)}
+.row.habit .xp{color:var(--green)}
+.streak{color:var(--orange)}
+.now.blue{border-color:#2f4673;background:linear-gradient(135deg,#111c33,var(--card))}
+.now.blue .go{background:var(--blue);color:#07122b}
+.now{--c:var(--green)}
+.now.blue{--c:var(--blue)}
+.now h2{color:var(--c)}
+.card .track i{background:linear-gradient(90deg,var(--blue),var(--green))}
+.hero-card.card .track i{background:linear-gradient(90deg,var(--blue),var(--purple))}
+.bars div:nth-child(4n+1) i{background:var(--blue)}
+.bars div:nth-child(4n+2) i{background:var(--green)}
+.bars div:nth-child(4n+3) i{background:var(--orange)}
+.bars div:nth-child(4n+4) i{background:var(--purple)}
+.chips button.on{background:color-mix(in srgb,var(--blue) 22%,var(--card));border-color:var(--blue)}
+.tabbar button:nth-child(1).on{color:var(--green);background:color-mix(in srgb,var(--green) 14%,transparent)}
+.tabbar button:nth-child(2).on{color:var(--blue);background:color-mix(in srgb,var(--blue) 14%,transparent)}
+.tabbar button:nth-child(3).on{color:var(--purple);background:color-mix(in srgb,var(--purple) 16%,transparent)}
 </style>
 </head>
 <body>
-<header><div class="brand"><i></i>трекер</div><div class="seg" id="tabs"></div></header>
-<div class="nav"><button id="prev">‹</button><strong id="title"></strong><button id="next">›</button></div>
-<main id="main"><p class="hint">Завантаження…</p></main>
-<div id="msg"></div>
+<div id="status"></div>
+<main id="main"></main>
+<div id="toast"></div>
+<nav class="tabbar" id="tabs"></nav>
 
 <script>
-// Вставте сюди адресу веб-застосунку Apps Script (закінчується на /exec)
+// Адреса веб-застосунку Apps Script
 const API_URL = 'https://script.google.com/macros/s/AKfycbxOPA-sDasmMFAYh-IXxzUEFElbZlxNHyybuNdV-rOkiaYf-XmU0f-i1_jyqk6HRbH8MA/exec';
 
-const tg = window.Telegram && Telegram.WebApp;
-// Поки адресу не вставлено, застосунок працює як демо
-const demo = !API_URL.startsWith('https://') || location.search.includes('demo');
-const DAYS = ['пн','вт','ср','чт','пт','сб','нд'];
-const TABS = {day:'День', week:'Тиждень', month:'Місяць'};
-let tab = 'day', date = null, data = null, queue = Promise.resolve(), pending = 0;
-
-const $ = id => document.getElementById(id);
-const pct = (a, b) => b ? Math.min(100, Math.round(a / b * 100)) : 0;
+/* ===== core: чисті обчислення без екрана ===== */
+const XP = {habit:20, task:10};
+const BONUS = {3:20, 7:50, 30:300};
 const utc = key => new Date(key + 'T12:00:00Z');
+const addDays = (key, n) => { const d = utc(key); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const weekday = key => (utc(key).getUTCDay() + 6) % 7 + 1;       // 1 = понеділок
+const onDay = (days, key) => !days || days.includes(String(weekday(key)));
+
+// Та сама логіка, що й на сервері: зміну видно одразу, ще до відповіді таблиці
+function applyOp(state, op) {
+  const at = state.log.findIndex(e => e[0] === op.id);
+  const task = state.log[at];
+  const count = date => state.log.filter(e => e[2] === 'task' && e[1] === date).length;
+  if (op.t === 'task') {
+    if (task) { if (task[2] === 'task') task[4] = op.done ? 1 : 0; }
+    else if (op.name && count(op.date) < 10) state.log.push([op.id, op.date, 'task', op.name, op.done ? 1 : 0]);
+  } else if (op.t === 'delTask') {
+    if (task && op.id.startsWith('r:')) task[2] = 'skip';
+    else if (task) state.log.splice(at, 1);
+    else if (op.id.startsWith('r:')) state.log.push([op.id, op.date, 'skip', op.name, 0]);
+  } else if (op.t === 'move') {
+    if (task && task[2] === 'task' && count(op.date) < 10) task[1] = op.date;
+  } else if (op.t === 'mark') {
+    state.log = state.log.filter(e => !(e[2] === 'habit' && e[1] === op.date && e[3] === op.name));
+    if (op.done) state.log.push(['h:' + op.date + ':' + op.name, op.date, 'habit', op.name, 1]);
+  } else if (op.t === 'habit') {
+    if (state.habits.length < 20 && !state.habits.some(h => h.name === op.name)) state.habits.push({name:op.name, plan:'', days:op.days});
+  } else if (op.t === 'delHabit') {
+    state.habits = state.habits.filter(h => h.name !== op.name);
+  } else if (op.t === 'repeat') {
+    if (!state.repeats.some(r => r.id === op.id)) state.repeats.push({id:op.id, name:op.name, days:op.days, from:op.date});
+  } else if (op.t === 'delRepeat') {
+    state.repeats = state.repeats.filter(r => r.id !== op.id);
+  }
+}
+
+// Задачі дня: записані плюс ще не створені повторювані (лише від сьогодні)
+function tasksFor(state, date, today) {
+  const list = state.log.filter(e => e[2] === 'task' && e[1] === date)
+    .map(e => ({id:e[0], name:e[3], done:!!e[4]}));
+  if (date >= today) {
+    for (const r of state.repeats) {
+      const id = 'r:' + r.id + ':' + date;
+      if (date >= r.from && onDay(r.days, date) && !state.log.some(e => e[0] === id)) list.push({id, name:r.name, done:false, virtual:true});
+    }
+  }
+  return list;
+}
+
+/**
+ * Стрик за послідовністю днів. result(день): true — виконано, false — пропущено,
+ * null — день не рахується. Кожні 7 поспіль дають заморозку (до 2), вона рятує пропуск.
+ */
+function streak(from, today, result) {
+  let current = 0, best = 0, freeze = 0, bonus = 0;
+  for (let d = from; d && d <= today; d = addDays(d, 1)) {
+    const r = result(d);
+    if (r === true) {
+      current++;
+      best = Math.max(best, current);
+      bonus += BONUS[current] || 0;
+      if (current % 7 === 0) freeze = Math.min(2, freeze + 1);
+    } else if (r === false && d !== today) {
+      if (freeze) freeze--;
+      else current = 0;
+    }
+  }
+  return {current, best, freeze, bonus};
+}
+
+function stats(state, today) {
+  const done = new Set(), first = {};
+  let xp = 0, earliest = null;
+  for (const [, date, type, name, ok] of state.log) {
+    if (type === 'skip') continue;
+    if (!earliest || date < earliest) earliest = date;
+    if (!ok || date > today) continue;
+    xp += XP[type] || 0;
+    if (type === 'habit') {
+      done.add(date + '|' + name);
+      if (!first[name] || date < first[name]) first[name] = date;
+    }
+  }
+  const habits = state.habits.map(h => {
+    const s = streak(first[h.name], today, d => done.has(d + '|' + h.name) ? true : onDay(h.days, d) ? false : null);
+    xp += s.bonus;
+    return {...h, ...s};
+  });
+  // загальний стрик: день зараховано, якщо виконано щонайменше 70% запланованого
+  const day = date => {
+    const tasks = state.log.filter(e => e[2] === 'task' && e[1] === date);
+    const planned = state.habits.filter(h => first[h.name] && first[h.name] <= date && onDay(h.days, date));
+    const total = tasks.length + planned.length;
+    const got = tasks.filter(e => e[4]).length + planned.filter(h => done.has(date + '|' + h.name)).length;
+    return {total, got};
+  };
+  const overall = streak(earliest, today, date => { const d = day(date); return d.total ? d.got / d.total >= .7 : null; });
+  let level = 1, rest = xp, need = 100;
+  while (rest >= need) { rest -= need; level++; need += 50; }
+  return {xp, level, rest, need, habits, overall, done, day};
+}
+/* ===== /core ===== */
+
+const tg = window.Telegram && Telegram.WebApp;
+const demo = location.search.includes('demo') || location.protocol === 'file:';
+const DAYS = ['пн','вт','ср','чт','пт','сб','нд'];
+const $ = id => document.getElementById(id);
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const todayKey = () => new Date().toLocaleDateString('sv');
 const fmt = (key, opts) => utc(key).toLocaleDateString('uk-UA', {timeZone:'UTC', ...opts});
 
-// el('div', {class:'x', onclick:fn}, child, 'text'): назви вставляються лише як текст
+/* ===== сховище на телефоні та синхронізація ===== */
+const user = tg && tg.initDataUnsafe && tg.initDataUnsafe.user ? tg.initDataUnsafe.user.id : 'local';
+const KEY = 'tracker2:' + (demo ? 'demo' : user);
+const read = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) || fallback; } catch (e) { return fallback; } };
+
+let base = read(KEY, null);            // останнє отримане з таблиці
+let ops = read(KEY + ':ops', []);      // ще не відправлені зміни
+let state, syncing = false, timer = null, problem = '';
+let tab = 'today', date = todayKey(), form = {type:'task', days:'', repeat:false, name:''};
+
+function rebuild() {
+  state = JSON.parse(JSON.stringify(base || {habits:[], repeats:[], log:[]}));
+  ops.forEach(op => applyOp(state, op));
+}
+function persist() {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(base));
+    localStorage.setItem(KEY + ':ops', JSON.stringify(ops));
+  } catch (e) { /* без сховища застосунок працює, але не пам’ятає дані */ }
+}
+
+function change(...list) {
+  ops.push(...list);
+  list.forEach(op => applyOp(state, op));
+  persist();
+  if (tg && tg.HapticFeedback) tg.HapticFeedback.selectionChanged();
+  render();
+  clearTimeout(timer);
+  timer = setTimeout(sync, 900);       // кілька швидких дотиків ідуть одним запитом
+}
+
+async function sync() {
+  if (demo || syncing) return;
+  syncing = true;
+  status();
+  const sent = ops.length;
+  try {
+    const res = await fetch(API_URL, {method:'POST', body:JSON.stringify({
+      action:'sync', initData: tg ? tg.initData : '', ops: ops.slice(0, sent), rev: base && base.rev,
+    })});
+    const json = await res.json();
+    if (!json.ok) throw new Error(json.error);
+    const data = json.data;
+    if (!data.same && !data.log) throw new Error('Оновіть скрипт таблиці до версії 2.0.');
+    ops.splice(0, sent);
+    if (!data.same) base = data;
+    problem = '';
+    persist();
+    rebuild();
+    // не перемальовувати під час набору тексту
+    if (!data.same && document.activeElement.tagName !== 'INPUT') render();
+  } catch (e) {
+    problem = e.message === 'Failed to fetch' ? 'Немає зв’язку' : e.message;
+  }
+  syncing = false;
+  status();
+  if (ops.length) { clearTimeout(timer); timer = setTimeout(sync, problem ? 15000 : 900); }
+}
+
+function status() {
+  $('status').textContent = demo ? 'демо: дані лише на цьому пристрої'
+    : problem ? problem + (ops.length ? ' · не відправлено: ' + ops.length : '')
+    : syncing ? 'синхронізація…' : ops.length ? 'чекає відправки' : '';
+}
+
+/* ===== екран ===== */
+// назви вставляються лише як текст
 function el(tag, props, ...kids) {
   const node = document.createElement(tag);
   for (const [k, v] of Object.entries(props || {})) {
     if (k.startsWith('on')) node[k] = v;
     else node.setAttribute(k, v);
   }
-  node.append(...kids.filter(x => x !== null));
+  node.append(...kids.filter(x => x !== null && x !== false));
   return node;
 }
-const card = (title, ...kids) => el('section', {class:'card'}, el('h2', null, title), ...kids);
-const sum = list => list.reduce((s, x) => s + x, 0);
-const COLORS = {blue:'#6b9bff', green:'#4ade80', orange:'#fb923c', purple:'#c06cf0'};
-let metric = 'tasks', gradient = 0;
+const card = (title, ...kids) => el('section', {class:'card'}, title ? el('h2', null, title) : null, ...kids);
+const tinted = (tone, ...args) => { const node = card(...args); node.classList.add('tone', tone); return node; };
+const track = p => el('div', {class:'track'}, el('i', {style:`width:${Math.min(100, p)}%`}));
+const daysText = days => days ? [...days].map(n => DAYS[n - 1]).join(' ') : 'щодня';
 
-// Плавна крива через точки (значення 0–100), без «викидів» за межі
-function curve(values, color) {
-  const id = 'g' + ++gradient;
-  const pts = values.map((v, i) => [values.length > 1 ? i * 300 / (values.length - 1) : 150, 100 - v * .96 - 2]);
-  const line = pts.map(([x, y], i) => {
-    if (!i) return 'M' + x + ' ' + y;
-    const [px, py] = pts[i - 1], mid = (px + x) / 2;
-    return 'C' + mid + ' ' + py + ' ' + mid + ' ' + y + ' ' + x + ' ' + y;
-  }).join('');
-  const box = document.createElement('div');
-  box.innerHTML = '<svg viewBox="0 0 300 100" preserveAspectRatio="none"><defs><linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1">' +
-    '<stop offset="0" stop-color="' + color + '" stop-opacity=".75"/><stop offset="1" stop-color="' + color + '" stop-opacity=".08"/></linearGradient></defs>' +
-    '<path d="' + line + 'L300 100L0 100Z" fill="url(#' + id + ')"/>' +
-    '<path d="' + line + '" fill="none" stroke="' + color + '" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>';
-  return box.firstChild;
+function toast(text) {
+  $('toast').textContent = text;
+  $('toast').style.display = 'block';
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => $('toast').style.display = 'none', 2500);
 }
 
-const stat = (color, label, value, note, values) => el('div', {class:'stat', style:'--c:' + COLORS[color]},
-  el('p', null, el('i'), label), el('strong', null, value), el('small', null, note), curve(values, COLORS[color]));
-const stats = (...items) => el('div', {class:'stats'}, ...items);
-const segment = (items, current, pick) => el('div', {class:'seg'}, ...Object.entries(items).map(([key, label]) =>
-  el('button', {class: key === current ? 'on' : '', onclick:() => pick(key)}, label)));
+// позначка з привітанням, коли росте рівень чи стрик доходить до нагороди
+function mark(op, habitName) {
+  const before = stats(state, todayKey());
+  change(op);
+  const after = stats(state, todayKey());
+  const habit = after.habits.find(h => h.name === habitName);
+  if (after.level > before.level) toast('🎉 Новий рівень: ' + after.level);
+  else if (op.done && habit && BONUS[habit.current]) toast(`🔥 ${habit.current} поспіль! +${BONUS[habit.current]} XP`);
+}
+const toggleTask = t => mark({t:'task', id:t.id, date, name:t.name, done:!t.done});
+const toggleHabit = h => mark({t:'mark', date, name:h.name, done:!h.marked}, h.name);
 
-// Великий графік: дотик до точки показує її значення
-function chart(title, points, selected, extra) {
-  const plot = el('div', {class:'chart'}, curve(points.map(p => p.value), COLORS.green));
-  const big = el('div', {class:'big'});
-  const cursor = el('div', {class:'cursor'}), tip = el('div', {class:'tip'});
-  const x = i => i / Math.max(points.length - 1, 1) * 100;
-  const show = i => {
-    cursor.style.left = x(i) + '%';
-    tip.style.left = Math.min(92, Math.max(8, x(i))) + '%';
-    tip.replaceChildren(points[i].label, el('b', null, points[i].text));
-    big.textContent = points[i].value + '%';
-  };
-  points.forEach((p, i) => plot.append(el('div', {class:'hit', onclick:() => show(i),
-    style:'left:' + x(i) + '%;width:' + 100 / Math.max(points.length - 1, 1) + '%'})));
-  plot.append(cursor, tip);
-  show(selected);
-  return el('section', {class:'card'},
-    el('div', {class:'head'}, el('div', null, el('div', {class:'hint'}, title), big), extra || null),
-    plot,
-    el('div', {class:'axis'}, ...[0, .25, .5, .75, 1].map(k => el('span', null, points[Math.round(k * (points.length - 1))].short))));
+function checkbox(on, onclick) {
+  return el('button', {class:'box' + (on ? ' on' : ''), onclick}, on ? '✓' : '');
+}
+const remove = (text, onclick) => el('button', {class:'del', onclick:() => { if (confirm(text)) onclick(); }}, '✕');
+
+function taskRow(t) {
+  return el('div', {class:'row task' + (t.done ? ' done' : '')},
+    checkbox(t.done, () => toggleTask(t)),
+    el('div', {class:'grow'}, el('div', {class:'label'}, t.name), t.id.startsWith('r:') ? el('div', {class:'hint'}, '↻ повторюється') : null),
+    el('span', {class:'xp'}, '+' + XP.task),
+    remove('Видалити «' + t.name + '»?', () => change({t:'delTask', id:t.id, date, name:t.name})));
 }
 
-function showError(text) {
-  $('msg').textContent = text;
-  $('msg').style.display = 'block';
-  setTimeout(() => $('msg').style.display = 'none', 6000);
-}
-
-async function call(body) {
-  if (demo) return demoApi(body);
-  const res = await fetch(API_URL, {method:'POST', body:JSON.stringify({initData: tg ? tg.initData : '', ...body})});
-  const json = await res.json();
-  if (!json.ok) throw new Error(json.error);
-  return json.data;
-}
-
-// Уже завантажені дати; будь-яка зміна робить кеш недійсним
-let cache = {}, version = 0;
-
-function move(from, step) {
-  const d = utc(from);
-  if (tab === 'month') d.setUTCMonth(d.getUTCMonth() + step, 1);
-  else d.setUTCDate(d.getUTCDate() + step * (tab === 'week' ? 7 : 1));
-  return d.toISOString().slice(0, 10);
-}
-
-// Заздалегідь тягне сусідні дати, щоб стрілки спрацьовували одразу
-function prefetch() {
-  for (const day of [move(date, -1), move(date, 1)]) {
-    const asked = version;
-    if (!cache[day]) call({action:'get', date:day}).then(v => { if (asked === version) cache[day] = v; }).catch(() => {});
+function habitRow(h, s) {
+  // п’ять останніх запланованих днів
+  const dots = [];
+  for (let d = date, i = 0; dots.length < 5 && i < 40; d = addDays(d, -1), i++) {
+    if (onDay(h.days, d)) dots.unshift(el('i', {class: s.done.has(d + '|' + h.name) ? 'on' : ''}));
   }
+  const next = Object.keys(BONUS).map(Number).find(n => n > h.current);
+  return el('div', {class:'row habit' + (h.marked ? ' done' : '')},
+    checkbox(h.marked, () => toggleHabit(h)),
+    el('div', {class:'grow'},
+      el('div', {class:'label'}, h.name),
+      el('div', {class:'hint streak'}, `🔥 ${h.current} · рекорд ${h.best}` + (h.freeze ? ` · ❄️ ${h.freeze}` : '') +
+        (next ? ` · до нагороди ${next - h.current}` : '')),
+      el('div', {class:'dots'}, ...dots)),
+    el('span', {class:'xp'}, '+' + XP.habit),
+    remove('Видалити звичку «' + h.name + '»?', () => change({t:'delHabit', name:h.name})));
 }
 
-// Зміни йдуть по черзі; зі старих запитів перегляду виконується лише потрібний зараз
-function send(body) {
-  const read = body.action === 'get';
-  const day = body.date || date;
-  if (!read) { cache = {}; version++; }
-  pending++;
-  queue = queue.then(async () => {
-    if (read && day !== date) { pending--; return; }
-    const fresh = await call({...body, date: day});
-    if (--pending > 0 && !read) return;
-    if (!date) date = fresh.date;
-    if (!pending) cache[fresh.date] = fresh;
-    if (fresh.date === date) {
-      data = fresh;
+function addCard() {
+  const input = el('input', {type:'text', maxlength:80, placeholder: form.type === 'task' ? 'Нова задача' : 'Нова звичка'});
+  input.value = form.name;
+  input.oninput = () => form.name = input.value;
+  const chip = (label, on, click) => el('button', {type:'button', class: on ? 'on' : '', onclick:() => { click(); render(); }}, label);
+  const needDays = form.type === 'habit' || form.repeat;
+  return tinted('purple', 'Додати', el('form', {onsubmit: e => {
+      e.preventDefault();
+      const name = input.value.trim().replace(/^[=+]+/, '');
+      if (!name) return;
+      const days = form.days.length === 7 ? '' : form.days;
+      if (form.type === 'habit') {
+        change({t:'habit', name, days});
+      } else if (form.repeat) {
+        change({t:'repeat', id:newId(), name, days, date});
+      } else if (tasksFor(state, date, todayKey()).length >= 10) {
+        return toast('На день не більше 10 задач');
+      } else {
+        change({t:'task', id:newId(), date, name, done:false});
+      }
+      form = {type:form.type, days:'', repeat:false, name:''};
       render();
-      if (!pending) prefetch();
-    }
-  }).catch(err => {
-    pending--;
-    showError(err.message);
-    if (!data) $('main').replaceChildren(el('p', {class:'hint'}, err.message));
-    else if (!read) send({action:'get', date});
-    else { date = data.date; render(); }
-  });
+    }},
+    el('div', {class:'chips'},
+      chip('Задача', form.type === 'task', () => form.type = 'task'),
+      chip('Звичка', form.type === 'habit', () => form.type = 'habit'),
+      form.type === 'task' ? chip('↻ повторювати', form.repeat, () => form.repeat = !form.repeat) : null),
+    input,
+    needDays ? el('div', {class:'chips'}, ...DAYS.map((label, i) => {
+      const n = String(i + 1);
+      return chip(label, form.days.includes(n), () => form.days = form.days.includes(n) ? form.days.replace(n, '') : [...form.days + n].sort().join(''));
+    })) : null,
+    needDays && !form.days ? el('div', {class:'hint'}, 'Дні не вибрані: щодня') : null,
+    el('button', {class:'go'}, 'Додати')));
 }
 
-function toggle(item, action, extra) {
-  item.done = !item.done;
-  if (action === 'toggleHabit') {
-    item.count += item.done ? 1 : -1;
-    data.week.find(d => d.date === data.date).habits[data.habits.indexOf(item)] = item.done;
-    data.month[utc(data.date).getUTCDate() - 1] += item.done ? 1 : -1;
-  } else {
-    data.week.find(d => d.date === data.date).done += item.done ? 1 : -1;
-  }
-  if (tg && tg.HapticFeedback) tg.HapticFeedback.selectionChanged();
-  render();
-  send({action, done: item.done, ...extra});
-}
+function viewToday(s) {
+  const today = todayKey();
+  const tasks = tasksFor(state, date, today);
+  const habits = s.habits.map(h => ({...h, marked: s.done.has(date + '|' + h.name)}));
+  const planned = habits.filter(h => onDay(h.days, date) || h.marked);
+  const resting = habits.filter(h => !planned.includes(h));
+  const got = tasks.filter(t => t.done).length + planned.filter(h => h.marked).length;
+  const total = tasks.length + planned.length;
 
-function row(item, action, extra, remove, note) {
-  return el('div', {class:'row' + (item.done ? ' done' : '')},
-    el('button', {class:'box' + (item.done ? ' on' : ''), onclick:() => toggle(item, action, extra)}, item.done ? '✓' : ''),
-    el('span', {class:'name'}, item.name, note ? el('div', {class:'hint'}, note) : null),
-    el('button', {class:'del', onclick:() => { if (confirm('Видалити «' + item.name + '»?')) send(remove); }}, '✕'));
-}
+  const habit = planned.find(h => !h.marked), task = tasks.find(t => !t.done);
+  const next = habit ? {name:habit.name, xp:XP.habit, go:() => toggleHabit(habit)}
+    : task ? {name:task.name, xp:XP.task, go:() => toggleTask(task)} : null;
 
-function addForm(action, placeholder, withPlan) {
-  const name = el('input', {placeholder, maxlength:80});
-  const plan = withPlan ? el('input', {class:'num', type:'number', min:1, max:31, placeholder:'план'}) : null;
-  return el('form', {onsubmit: e => {
-    e.preventDefault();
-    if (!name.value.trim()) return;
-    send({action, name: name.value, plan: plan && plan.value});
-    name.value = '';
-    if (plan) plan.value = '';
-  }}, name, plan, el('button', null, '+'));
-}
+  // невиконане за останні 7 днів (повторювані створюються заново, їх не переносимо)
+  const left = state.log.filter(e => e[2] === 'task' && !e[4] && e[1] < today && e[1] >= addDays(today, -7) && !e[0].startsWith('r:'));
 
-const weekSeries = () => {
-  const n = data.habits.length;
-  return {
-    tasks: data.week.map(d => pct(d.done, d.total)),
-    habits: data.week.map(d => pct(d.habits.filter(Boolean).length, n)),
-    all: data.week.map(d => pct(d.done + d.habits.filter(Boolean).length, d.total + n)),
-  };
-};
-
-// Серії днів поспіль хоча б з однією звичкою (у межах місяця)
-function streaks(upTo) {
-  let run = 0, best = 0, current = 0;
-  data.month.forEach((n, i) => {
-    run = n ? run + 1 : 0;
-    best = Math.max(best, run);
-    // ще не відмічений вибраний день серію не обриває
-    if (i === upTo - 1 || (i === upTo && n)) current = run;
-  });
-  return {best, current};
-}
-
-function weekChart(selected) {
-  const values = weekSeries()[metric];
-  return chart('Виконання за тиждень', data.week.map((d, i) => ({
-    value: values[i], short: DAYS[i], label: fmt(d.date, {day:'numeric', month:'short'}), text: values[i] + '%',
-  })), selected, segment({tasks:'Задачі', habits:'Звички'}, metric, key => { metric = key; render(); }));
-}
-
-function viewDay() {
-  const done = data.tasks.filter(t => t.done).length;
-  const marked = data.habits.filter(h => h.done).length;
-  const index = data.week.findIndex(d => d.date === data.date);
-  const series = weekSeries();
   return [
-    stats(
-      stat('blue', 'Задачі', done + '/' + data.tasks.length, 'за день', series.tasks),
-      stat('green', 'Звички', marked + '/' + data.habits.length, 'за день', series.habits),
-      stat('orange', 'Прогрес', pct(done + marked, data.tasks.length + data.habits.length) + '%', 'задачі + звички', series.all),
-      stat('purple', 'Серія', streaks(utc(data.date).getUTCDate() - 1).current + ' дн.', 'поспіль у місяці',
-        data.month.map(n => pct(n, data.habits.length)))),
-    card('Задачі',
-      ...data.tasks.map(t => row(t, 'toggleTask', {id:t.id}, {action:'deleteTask', id:t.id})),
-      addForm('addTask', 'Нова задача')),
-    card('Звички',
-      ...data.habits.map(h => row(h, 'toggleHabit', {name:h.name}, {action:'deleteHabit', name:h.name})),
-      addForm('addHabit', 'Нова звичка', true)),
-    weekChart(index),
+    el('div', {class:'nav'},
+      el('button', {class:'arrow', onclick:() => { date = addDays(date, -1); render(); }}, '‹'),
+      el('strong', {onclick:() => { date = today; render(); }}, (date === today ? 'Сьогодні, ' : '') + fmt(date, {weekday:'short', day:'numeric', month:'short'})),
+      el('button', {class:'arrow', onclick:() => { date = addDays(date, 1); render(); }}, '›')),
+    date > today ? null : next
+      ? el('section', {class:'card now ' + (habit ? 'tone-habit' : 'blue')}, el('h2', null, 'Зараз'), el('div', {class:'title'}, next.name),
+          el('button', {class:'go', onclick:next.go}, 'Зроблено  +' + next.xp + ' XP'))
+      : total ? card(null, el('b', null, '✨ Усе виконано!')) : null,
+    left.length && date === today ? tinted('orange', null, el('div', {class:'row'},
+      el('div', {class:'grow'}, 'Невиконаних задач: ' + left.length),
+      el('button', {class:'ghost', onclick:() => change(...left.slice(0, 10 - tasks.length).map(e => ({t:'move', id:e[0], date:today})))}, 'Перенести'))) : null,
+    card(`Задачі й звички · ${got}/${total}`,
+      track(total ? got / total * 100 : 0),
+      ...planned.map(h => habitRow(h, s)),
+      ...tasks.map(taskRow),
+      total ? null : el('p', {class:'hint'}, 'Поки порожньо. Додайте першу задачу чи звичку нижче.')),
+    resting.length ? card('Сьогодні відпочинок', ...resting.map(h => habitRow(h, s))) : null,
+    addCard(),
   ];
 }
 
-function viewWeek() {
-  const total = sum(data.week.map(d => d.total)), done = sum(data.week.map(d => d.done));
-  const counts = data.week.map(d => d.habits.filter(Boolean).length);
-  const series = weekSeries();
-  const best = series.all.indexOf(Math.max(...series.all));
-  const grid = el('div', {class:'grid'}, el('span'), ...DAYS.map(d => el('b', null, d)));
-  data.habits.forEach((h, i) => {
-    grid.append(el('span', null, h.name), ...data.week.map(d => el('div', {class:'dot' + (d.habits[i] ? ' on' : '')})));
-  });
+function viewProgress(s) {
+  const today = todayKey();
+  const percent = key => { const d = s.day(key); return d.total ? Math.round(d.got / d.total * 100) : 0; };
+  const monday = addDays(today, 1 - weekday(today));
+  const prefix = today.slice(0, 8);
+  const length = new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7), 0)).getUTCDate();
   return [
-    stats(
-      stat('blue', 'Задачі', done + '/' + total, 'за тиждень', series.tasks),
-      stat('green', 'Звички', String(sum(counts)), 'позначок за тиждень', series.habits),
-      stat('orange', 'Прогрес', pct(done + sum(counts), total + data.habits.length * 7) + '%', 'задачі + звички', series.all),
-      stat('purple', 'Кращий день', series.all[best] ? DAYS[best] : '—', series.all[best] + '% виконано', series.all)),
-    weekChart(data.week.findIndex(d => d.date === data.date)),
-    card('Звички', grid),
+    tinted('blue', 'Тиждень', el('div', {class:'bars'}, ...DAYS.map((label, i) =>
+      el('div', null, el('i', {style:`height:${percent(addDays(monday, i)) * .8}%`}), label)))),
+    tinted('tone-green', fmt(today, {month:'long', year:'numeric'}), el('div', {class:'hexes'}, ...DAYS.map(d => el('b', null, d)),
+      ...Array.from({length: weekday(prefix + '01') - 1}, () => el('span')),
+      ...Array.from({length}, (_, i) => {
+        const p = percent(prefix + String(i + 1).padStart(2, '0'));
+        return el('div', {class:'hex', style: p ? `background:rgba(74,222,128,${.2 + p * .007});color:#fff` : ''}, String(i + 1));
+      }))),
+    tinted('purple', 'Звички за 30 днів', ...s.habits.map(h => {
+      let planned = 0, got = 0;
+      for (let i = 0; i < 30; i++) {
+        const d = addDays(today, -i);
+        if (s.done.has(d + '|' + h.name)) { got++; planned++; }
+        else if (onDay(h.days, d)) planned++;
+      }
+      return el('div', {class:'row'}, el('div', {class:'grow'}, `${h.name} · ${got}/${planned}`, track(planned ? got / planned * 100 : 0)));
+    })),
   ];
 }
 
-function viewMonth() {
-  const count = data.habits.length;
-  const values = data.month.map(n => pct(n, count));
-  const done = sum(data.habits.map(h => Math.min(h.count, h.plan)));
-  const plan = sum(data.habits.map(h => h.plan));
-  const prefix = data.date.slice(0, 8);
-  const offset = (utc(prefix + '01').getUTCDay() + 6) % 7;
-  const hexes = el('div', {class:'hexes'}, ...DAYS.map(d => el('b', null, d)),
-    ...Array.from({length: offset}, () => el('span')),
-    ...values.map((v, i) => el('div', {class:'hex' + (v ? ' lit' : ''), style:'--a:' + (.25 + v * .0065)}, String(i + 1))));
+function viewMe(s) {
+  const tile = (tone, label, value) => el('section', {class:'card tone ' + tone}, el('span', {class:'hint'}, label), el('span', {class:'mono'}, value));
   return [
-    stats(
-      stat('blue', 'Позначки', String(sum(data.month)), 'за місяць', values),
-      stat('green', 'План', pct(done, plan) + '%', done + ' з ' + plan, values),
-      stat('orange', 'Активні дні', String(data.month.filter(Boolean).length), 'з ' + data.month.length, values),
-      stat('purple', 'Рекорд', streaks(0).best + ' дн.', 'поспіль', values)),
-    chart('Активність по днях', data.month.map((n, i) => ({
-      value: values[i], short: String(i + 1), label: fmt(prefix + String(i + 1).padStart(2, '0'), {day:'numeric', month:'short'}), text: n + '/' + count,
-    })), utc(data.date).getUTCDate() - 1),
-    card('Календар активності', hexes),
-    card('По звичках', ...data.habits.map(h => el('div', {class:'row'}, el('div', {class:'name'},
-      h.name + ' · ' + h.count + '/' + h.plan,
-      el('div', {class:'track'}, el('i', {style:'width:' + pct(h.count, h.plan) + '%'})))))),
+    el('div', {class:'stats'},
+      tile('purple', 'Рівень', String(s.level)), tile('blue', 'Усього XP', String(s.xp)),
+      tile('orange', '⚡ Стрик днів', String(s.overall.current)), tile('tone-green', 'Рекорд', String(s.overall.best))),
+    tinted('orange', 'Стрики звичок', ...[...s.habits].sort((a, b) => b.current - a.current).map(h => el('div', {class:'row'},
+      el('div', {class:'grow'}, h.name, el('div', {class:'hint'}, daysText(h.days))),
+      el('span', {class:'mono'}, `🔥 ${h.current} / ${h.best}`)))),
+    state.repeats.length ? tinted('blue', 'Повторювані задачі', ...state.repeats.map(r => el('div', {class:'row'},
+      el('div', {class:'grow'}, r.name, el('div', {class:'hint'}, daysText(r.days))),
+      remove('Більше не повторювати «' + r.name + '»?', () => change({t:'delRepeat', id:r.id}))))) : null,
+    card('Як це рахується', el('p', {class:'hint'},
+      'Звичка +20 XP, задача +10. Стрик 3, 7 і 30 дає бонус. Кожні 7 поспіль — заморозка (до двох), вона рятує один пропуск. ' +
+      'Загальний стрик росте, коли за день виконано щонайменше 70% запланованого.')),
   ];
 }
 
+const TABS = {today:'Сьогодні', progress:'Прогрес', me:'Я'};
 function render() {
-  $('tabs').replaceChildren(...segment(TABS, tab, key => { tab = key; render(); }).childNodes);
-  if (!data) return;
-  document.title = demo ? 'Трекер (демо)' : 'Трекер';
-  const monday = move7(date);
-  $('title').textContent =
-    tab === 'day' ? (date === data.today ? 'Сьогодні, ' : '') + fmt(date, {weekday:'short', day:'numeric', month:'long'}) :
-    tab === 'week' ? fmt(monday, {day:'numeric', month:'short'}) + ' – ' + fmt(addDays(monday, 6), {day:'numeric', month:'short'}) :
-    fmt(date, {month:'long', year:'numeric'});
-  if (demo) $('title').textContent += ' · демо';
-  // поки вибрана дата вантажиться, старі дані бліднуть і не натискаються
-  $('main').classList.toggle('loading', data.date !== date);
-  $('main').replaceChildren(...{day:viewDay, week:viewWeek, month:viewMonth}[tab]());
+  $('tabs').replaceChildren(...Object.entries(TABS).map(([key, label]) =>
+    el('button', {class: key === tab ? 'on' : '', onclick:() => { tab = key; render(); window.scrollTo(0, 0); }}, label)));
+  status();
+  if (!base && !demo) {
+    $('main').replaceChildren(card(null, el('p', {class:'hint'}, problem || 'Перше завантаження… далі застосунок відкриватиметься одразу.')));
+    return;
+  }
+  const s = stats(state, todayKey());
+  const hero = tinted('hero-card', null,
+    el('div', {class:'hero'}, el('b', null, '🌱 Рівень ' + s.level), el('b', null, '🔥 ' + s.overall.current + ' дн.')),
+    track(s.rest / s.need * 100),
+    el('div', {class:'under hint'}, el('span', null, `${s.rest}/${s.need} XP`), el('span', null, 'рекорд ' + s.overall.best)));
+  $('main').replaceChildren(hero, ...{today:viewToday, progress:viewProgress, me:viewMe}[tab](s).filter(Boolean));
 }
 
-function addDays(key, n) {
-  const d = utc(key);
-  d.setUTCDate(d.getUTCDate() + n);
-  return d.toISOString().slice(0, 10);
-}
-const move7 = key => addDays(key, -((utc(key).getUTCDay() + 6) % 7));
-
-function shift(step) {
-  if (!data) return;
-  date = move(date, step);
-  if (cache[date]) data = cache[date];
-  render();
-  send({action:'get', date});
-}
-
-// Демо-режим (index.html?demo): дані лише в пам’яті, без таблиці
-const mem = {tasks:{}, habits:[{name:'Пробіжка', plan:30}, {name:'Читання', plan:30}, {name:'Спортзал', plan:15}], marks:{}, id:0};
-function demoApi(req) {
-  const today = new Date().toLocaleDateString('sv');
-  const day = req.date || today;
-  const add = (key, n) => { const d = utc(key); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
-  const tasks = key => mem.tasks[key] ||= [1, 2, 3].map(n => ({id:String(++mem.id), name:'Завдання ' + n, done:key < today && (n + +key.slice(8)) % 3 > 0}));
-  const marked = (key, name) => mem.marks[key + name] ??= key < today && (+key.slice(8) * name.length) % 7 < 4;
-  if (req.action === 'addTask') tasks(day).push({id:String(++mem.id), name:req.name, done:false});
-  if (req.action === 'toggleTask') tasks(day).find(t => t.id === req.id).done = req.done;
-  if (req.action === 'deleteTask') mem.tasks[day] = tasks(day).filter(t => t.id !== req.id);
-  if (req.action === 'addHabit') mem.habits.push({name:req.name, plan:+req.plan || 30});
-  if (req.action === 'toggleHabit') mem.marks[day + req.name] = req.done;
-  if (req.action === 'deleteHabit') mem.habits = mem.habits.filter(h => h.name !== req.name);
-  const start = add(day, -((utc(day).getUTCDay() + 6) % 7));
-  const length = new Date(Date.UTC(+day.slice(0, 4), +day.slice(5, 7), 0)).getUTCDate();
-  const month = [...Array(length)].map((_, i) => add(day.slice(0, 8) + '01', i));
-  return {
-    date:day, today,
-    tasks:tasks(day).map(t => ({...t})),
-    habits:mem.habits.map(h => ({...h, done:marked(day, h.name), count:month.filter(k => marked(k, h.name)).length})),
-    week:[...Array(7)].map((_, i) => { const k = add(start, i); return {date:k, total:tasks(k).length,
-      done:tasks(k).filter(t => t.done).length, habits:mem.habits.map(h => marked(k, h.name))}; }),
-    month:month.map(k => mem.habits.filter(h => marked(k, h.name)).length),
-  };
+/* ===== запуск ===== */
+function seedDemo() {
+  const today = todayKey();
+  base = {rev:'demo', repeats:[{id:'r1', name:'Прибрати стіл', days:'', from:today}], log:[],
+    habits:[{name:'Підйом 6:00', days:''}, {name:'Читати 20 хв', days:''}, {name:'Спортзал', days:'135'}]};
+  for (let i = 24; i > 0; i--) {
+    const d = addDays(today, -i);
+    base.habits.forEach((h, j) => {
+      if (onDay(h.days, d) && (j === 1 || i < 9 || i % 7 > j)) base.log.push(['h' + i + j, d, 'habit', h.name, 1]);
+    });
+    base.log.push(['t' + i, d, 'task', 'Завдання', i % 5 ? 1 : 0]);
+  }
+  base.log.push(['now', today, 'task', 'Підготувати конспект', 0]);
 }
 
 if (tg) {
@@ -398,10 +500,11 @@ if (tg) {
   tg.expand();
   if (tg.isVersionAtLeast('6.1')) { tg.setHeaderColor('#0a0a0a'); tg.setBackgroundColor('#0a0a0a'); }
 }
-$('prev').onclick = () => shift(-1);
-$('next').onclick = () => shift(1);
+if (demo && !base) seedDemo();
+rebuild();
 render();
-send({action:'get'});
+sync().then(() => { if (!base) render(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
 </script>
 </body>
 </html>
